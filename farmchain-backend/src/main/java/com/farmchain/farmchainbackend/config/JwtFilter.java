@@ -38,13 +38,14 @@ public class JwtFilter extends OncePerRequestFilter {
         }
 
         String token = authHeader.substring(7);
+
+        Long userId = jwtService.extractUserId(token);
         String email = jwtService.extractEmail(token);
 
-        User user = userRepo.findByEmail(email).orElse(null);
+        User user = userRepo.findById(userId).orElse(null);
 
-        if (user != null) {
+        if (user != null && user.getEmail().equals(email)) {
 
-            // ✔ FIX: set userId for controllers
             req.setAttribute("userId", user.getId());
 
             UsernamePasswordAuthenticationToken auth =
@@ -60,5 +61,3 @@ public class JwtFilter extends OncePerRequestFilter {
         chain.doFilter(req, res);
     }
 }
-
-

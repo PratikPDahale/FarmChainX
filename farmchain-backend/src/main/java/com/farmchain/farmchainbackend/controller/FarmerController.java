@@ -1,6 +1,8 @@
 package com.farmchain.farmchainbackend.controller;
 
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -13,6 +15,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 import com.farmchain.farmchainbackend.dto.ProductRequest;
 import com.farmchain.farmchainbackend.service.ProductService;
+import com.farmchain.farmchainbackend.service.UserService;
 
 import lombok.RequiredArgsConstructor;
 
@@ -22,13 +25,14 @@ import lombok.RequiredArgsConstructor;
 public class FarmerController {
 
     private final ProductService productService;
+    private final UserService userService;
 
     @PostMapping("/product/create")
-    public ResponseEntity<?> createProduct(@RequestBody ProductRequest req,
-                                           @RequestAttribute("userId") Long userId) {
+public ResponseEntity<?> createProduct(@RequestBody ProductRequest req) {
+    Long userId = userService.getLoggedInUserId();
+    return ResponseEntity.ok(productService.create(req, userId));
+}
 
-        return ResponseEntity.ok(productService.create(req, userId));
-    }
 
     @GetMapping("/products")
     public ResponseEntity<?> getMyProducts(@RequestAttribute("userId") Long userId) {

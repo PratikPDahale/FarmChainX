@@ -1,5 +1,7 @@
 package com.farmchain.farmchainbackend.service;
 
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 
@@ -39,5 +41,27 @@ public class UserService {
 
         return user;
     }
+
+    public Long getLoggedInUserId() {
+    Authentication auth = SecurityContextHolder.getContext().getAuthentication();
+
+    if (auth == null || auth.getPrincipal() == null) {
+        throw new ApiException("User not found");
+    }
+
+    Object principal = auth.getPrincipal();
+
+    // If the principal is the User entity (set by JwtFilter), return its id
+    if (principal instanceof User) {
+        return ((User) principal).getId();
+    }
+
+    // Otherwise fall back to using the authentication name (email)
+    String email = auth.getName();
+    return userRepo.findByEmail(email)
+            .orElseThrow(() -> new ApiException("User not found"))
+            .getId();
+}
+
 }
 
