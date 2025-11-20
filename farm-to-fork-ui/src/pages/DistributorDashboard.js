@@ -1,27 +1,27 @@
 import React, { useState, useEffect } from 'react';
-import { Truck, Package, CheckCircle, Clock, AlertTriangle, User, LogOut, MapPin, Calendar, Box, ArrowRight, Save, Bell, XCircle, Search, Moon, Sun, Mail, Phone, Building, X, Filter } from 'lucide-react';
+import {
+  Truck, Package, CheckCircle, Clock, AlertTriangle, User, LogOut, MapPin, Calendar,
+  Box, ArrowRight, Save, Bell, XCircle, Search, Moon, Sun, Mail, Phone, Building, X, Filter
+} from 'lucide-react';
+
+// API imports (make sure these exist at src/api/distributorApi.js)
+import {
+  distributorGetFarmerProducts,
+  distributorGetShipments,
+  distributorCreateShipment
+} from '../api/distributorApi';
 
 const DistributorDashboard = () => {
   const [darkMode, setDarkMode] = useState(false);
   const [showNotifications, setShowNotifications] = useState(false);
   const [showProfile, setShowProfile] = useState(false);
-  
-  const [shipments, setShipments] = useState([
-    { id: 'SHP-001', productId: 'FTF-2024-001', productName: 'Organic Basmati Rice', farmerName: 'Green Valley Farms', quantity: '500 kg', receivedDate: '2024-10-20', status: 'Approved' },
-    { id: 'SHP-002', productId: 'FTF-2024-002', productName: 'Fresh Tomatoes', farmerName: 'Sunrise Agriculture', quantity: '200 kg', receivedDate: '2024-10-22', status: 'Pending Inspection' },
-    { id: 'SHP-003', productId: 'FTF-2024-003', productName: 'Wheat Grain', farmerName: 'Golden Fields Farm', quantity: '750 kg', receivedDate: '2024-10-23', status: 'Approved' }
-  ]);
 
-  const [activeShipments, setActiveShipments] = useState([
-    { id: 'ASH-001', productName: 'Organic Basmati Rice', destination: 'Fresh Mart Store', status: 'In Transit', vehicleId: 'TRK-456', driverName: 'Rajesh Kumar', estimatedDelivery: '2024-10-26' },
-    { id: 'ASH-002', productName: 'Wheat Grain', destination: 'Super Bazaar', status: 'Preparing', vehicleId: 'TRK-789', driverName: 'Suresh Patel', estimatedDelivery: '2024-10-27' }
-  ]);
+  // ✅ Removed dummy data - will be populated from backend
+  const [shipments, setShipments] = useState([]);            // incoming shipments
+  const [activeShipments, setActiveShipments] = useState([]); // active/ongoing shipments
+  const [products, setProducts] = useState([]);              // farmer products (if needed)
 
-  const [notifications, setNotifications] = useState([
-    { id: 1, type: 'warning', message: 'Shipment ASH-003 delayed by 2 hours', time: '30 mins ago', read: false },
-    { id: 2, type: 'error', message: 'Quality issue reported in SHP-004', time: '1 hour ago', read: false },
-    { id: 3, type: 'info', message: 'New shipment received from Golden Fields Farm', time: '2 hours ago', read: true }
-  ]);
+  const [notifications, setNotifications] = useState([]); // you can fetch notifications from backend later
 
   const [userProfile] = useState({
     name: 'Rajesh Kumar',
@@ -36,23 +36,58 @@ const DistributorDashboard = () => {
   const [filterStatus, setFilterStatus] = useState('all');
   const [selectedShipment, setSelectedShipment] = useState(null);
   const [showProcessingForm, setShowProcessingForm] = useState(false);
-  const [processingData, setProcessingData] = useState({ vehicleId: '', driverName: '', destination: '', estimatedDelivery: '' });
 
-  useEffect(() => {
-    if (darkMode) {
-      document.documentElement.classList.add('dark');
-    } else {
-      document.documentElement.classList.remove('dark');
+  // include quantity so distributor can set different shipped quantity if needed
+  const [processingData, setProcessingData] = useState({
+    vehicleId: '',
+    driverName: '',
+    destination: '',
+    estimatedDelivery: '',
+    quantity: ''
+  });
+
+  // --- LOADERS: fetch from backend ---
+  const loadProducts = async () => {
+    try {
+      const res = await distributorGetFarmerProducts();
+      // Expecting res.data to be array of products
+      setProducts(Array.isArray(res.data) ? res.data : []);
+    } catch (err) {
+      console.error('Failed to load farmer products:', err);
     }
-  }, [darkMode]);
+  };
 
+  const loadShipments = async () => {
+    try {
+      const res = await distributorGetShipments();
+      const data = Array.isArray(res.data) ? res.data : [];
+
+      // Depending on backend structure, split active vs incoming by status
+      const incoming = data.filter(s => s.status !== 'In Transit' && s.status !== 'Delivered');
+      const active = data.filter(s => s.status === 'In Transit' || s.status === 'Preparing' || s.status === 'Delayed');
+
+      setShipments(incoming);
+      setActiveShipments(active);
+    } catch (err) {
+      console.error('Failed to load shipments:', err);
+    }
+  };
+
+  // load both when component mounts
+  useEffect(() => {
+    loadProducts();
+    loadShipments();
+    // optionally load notifications from backend if endpoint exists
+  }, []);
+
+  // --- Notifications helpers (still local, can be replaced by backend calls later) ---
   const addNotification = (type, message) => {
     const newNotif = { id: Date.now(), type, message, time: 'Just now', read: false };
-    setNotifications([newNotif, ...notifications]);
+    setNotifications(prev => [newNotif, ...prev]);
   };
 
   const markNotificationAsRead = (id) => {
-    setNotifications(notifications.map(notif => notif.id === id ? { ...notif, read: true } : notif));
+    setNotifications(prev => prev.map(n => n.id === id ? { ...n, read: true } : n));
   };
 
   const clearAllNotifications = () => {
@@ -60,41 +95,75 @@ const DistributorDashboard = () => {
     setShowNotifications(false);
   };
 
+  // --- Status updates (local optimistic update; you can wire to backend endpoints if available) ---
   const updateShipmentStatus = (id, newStatus) => {
-    setShipments(shipments.map(ship => ship.id === id ? { ...ship, status: newStatus } : ship));
+    setShipments(prev => prev.map(s => s.id === id ? { ...s, status: newStatus } : s));
     addNotification('info', `Shipment ${id} status updated to ${newStatus}`);
+    // Optionally reload shipments from backend:
+    // loadShipments();
   };
 
   const updateActiveShipmentStatus = (id, newStatus) => {
-    setActiveShipments(activeShipments.map(ship => ship.id === id ? { ...ship, status: newStatus } : ship));
+    setActiveShipments(prev => prev.map(s => s.id === id ? { ...s, status: newStatus } : s));
     addNotification('info', `Active shipment ${id} status updated to ${newStatus}`);
+    // Optionally reload from backend:
+    // loadShipments();
   };
 
+  // When user clicks "Process" on an incoming shipment, we'll open the modal and let them create a shipment (backend)
   const handleProcessShipment = (shipment) => {
     setSelectedShipment(shipment);
+    // prefill quantity (if available) and destination from shipment
+    setProcessingData({
+      vehicleId: '',
+      driverName: '',
+      destination: shipment?.destination || '',
+      estimatedDelivery: '',
+      quantity: shipment?.quantity ? String(shipment.quantity).replace(/\D/g, '') : '' // normalize
+    });
     setShowProcessingForm(true);
   };
 
-  const submitProcessing = () => {
-    if (selectedShipment && processingData.vehicleId && processingData.driverName && processingData.destination) {
-      const newActiveShipment = {
-        id: `ASH-${String(Date.now()).slice(-3)}`,
-        productName: selectedShipment.productName,
-        destination: processingData.destination,
-        status: 'In Transit',
-        vehicleId: processingData.vehicleId,
-        driverName: processingData.driverName,
-        estimatedDelivery: processingData.estimatedDelivery
-      };
-      setActiveShipments([...activeShipments, newActiveShipment]);
-      setShowProcessingForm(false);
-      setProcessingData({ vehicleId: '', driverName: '', destination: '', estimatedDelivery: '' });
-      addNotification('info', `Shipment ${selectedShipment.id} processed successfully!`);
-    } else {
+  // Create shipment via backend call, then refresh shipments
+  const submitProcessing = async () => {
+    if (!selectedShipment) {
+      alert('No shipment selected');
+      return;
+    }
+
+    const { vehicleId, driverName, destination, estimatedDelivery, quantity } = processingData;
+    if (!vehicleId || !driverName || !destination) {
       alert('Please fill in all required fields');
+      return;
+    }
+
+    try {
+      // Build payload expected by backend:
+      const payload = {
+        productId: selectedShipment.productId || selectedShipment.product?.id || selectedShipment.productId,
+        quantity: quantity || selectedShipment.quantity || 1,
+        vehicleId,
+        driverName,
+        destination,
+        estimatedDelivery
+      };
+
+      await distributorCreateShipment(payload);
+
+      // refresh shipments from backend
+      await loadShipments();
+
+      setShowProcessingForm(false);
+      setProcessingData({ vehicleId: '', driverName: '', destination: '', estimatedDelivery: '', quantity: '' });
+      addNotification('info', `Shipment ${selectedShipment.id} processed successfully!`);
+
+    } catch (err) {
+      console.error('Failed to create shipment:', err);
+      alert('Failed to process shipment. See console for details.');
     }
   };
 
+  // --- Utility functions ---
   const getStatusColor = (status) => {
     const colors = {
       'Approved': darkMode ? 'bg-green-900 text-green-200 border-green-700' : 'bg-green-100 text-green-800 border-green-300',
@@ -102,19 +171,21 @@ const DistributorDashboard = () => {
       'Rejected': darkMode ? 'bg-red-900 text-red-200 border-red-700' : 'bg-red-100 text-red-800 border-red-300',
       'In Transit': darkMode ? 'bg-blue-900 text-blue-200 border-blue-700' : 'bg-blue-100 text-blue-800 border-blue-300',
       'Delivered': darkMode ? 'bg-green-900 text-green-200 border-green-700' : 'bg-green-100 text-green-800 border-green-300',
-      'Preparing': darkMode ? 'bg-purple-900 text-purple-200 border-purple-700' : 'bg-purple-100 text-purple-800 border-purple-300'
+      'Preparing': darkMode ? 'bg-purple-900 text-purple-200 border-purple-700' : 'bg-purple-100 text-purple-800 border-purple-300',
+      'Delayed': darkMode ? 'bg-orange-900 text-orange-200 border-orange-700' : 'bg-orange-100 text-orange-800 border-orange-300'
     };
     return colors[status] || (darkMode ? 'bg-gray-700 text-gray-200 border-gray-600' : 'bg-gray-100 text-gray-800 border-gray-300');
   };
 
   const getNotificationIcon = (type) => {
-    switch(type) {
+    switch (type) {
       case 'warning': return <AlertTriangle className="h-5 w-5 text-yellow-600" />;
       case 'error': return <XCircle className="h-5 w-5 text-red-600" />;
       default: return <Bell className="h-5 w-5 text-blue-600" />;
     }
   };
 
+  // Stats derived from state
   const stats = {
     totalReceived: shipments.length,
     inTransit: activeShipments.filter(s => s.status === 'In Transit').length,
@@ -122,8 +193,12 @@ const DistributorDashboard = () => {
     pending: shipments.filter(s => s.status === 'Pending Inspection').length
   };
 
+  // Filtered shipments for UI search/filter
   const filteredShipments = shipments.filter(ship => {
-    const matchesSearch = ship.productName.toLowerCase().includes(searchTerm.toLowerCase()) || ship.farmerName.toLowerCase().includes(searchTerm.toLowerCase()) || ship.id.toLowerCase().includes(searchTerm.toLowerCase());
+    const matchesSearch =
+      (ship.productName && ship.productName.toLowerCase().includes(searchTerm.toLowerCase())) ||
+      (ship.farmerName && ship.farmerName.toLowerCase().includes(searchTerm.toLowerCase())) ||
+      (ship.id && ship.id.toLowerCase().includes(searchTerm.toLowerCase()));
     const matchesFilter = filterStatus === 'all' || ship.status === filterStatus;
     return matchesSearch && matchesFilter;
   });
@@ -314,7 +389,7 @@ const DistributorDashboard = () => {
                       </button>
                     )}
                   </div>
-                  
+
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-sm">
                     <div className={`flex items-center ${darkMode ? 'text-gray-300' : 'text-gray-600'}`}>
                       <User className="h-4 w-4 mr-2 text-blue-600" />
@@ -414,7 +489,7 @@ const DistributorDashboard = () => {
         <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
           <div className={`rounded-2xl shadow-2xl max-w-2xl w-full p-8 max-h-screen overflow-y-auto ${darkMode ? 'bg-gray-800' : 'bg-white'}`}>
             <h2 className={`text-2xl font-bold mb-6 ${darkMode ? 'text-white' : 'text-gray-800'}`}>Process Shipment</h2>
-            
+
             <div className={`mb-6 p-4 rounded-lg ${darkMode ? 'bg-gray-700' : 'bg-blue-50'}`}>
               <p className={`text-sm mb-1 ${darkMode ? 'text-gray-400' : 'text-gray-600'}`}>Processing shipment for:</p>
               <p className={`text-lg font-bold ${darkMode ? 'text-white' : 'text-gray-800'}`}>{selectedShipment?.productName}</p>
@@ -451,6 +526,17 @@ const DistributorDashboard = () => {
                   value={processingData.destination}
                   onChange={(e) => setProcessingData({...processingData, destination: e.target.value})}
                   placeholder="e.g., Fresh Mart Store"
+                  className={`w-full px-4 py-3 border-2 rounded-lg focus:outline-none ${darkMode ? 'bg-gray-700 border-gray-600 text-white focus:border-blue-500' : 'border-gray-300 focus:border-blue-500'}`}
+                />
+              </div>
+
+              <div>
+                <label className={`block text-sm font-semibold mb-2 ${darkMode ? 'text-gray-300' : 'text-gray-700'}`}>Quantity *</label>
+                <input
+                  type="number"
+                  value={processingData.quantity}
+                  onChange={(e) => setProcessingData({...processingData, quantity: e.target.value})}
+                  placeholder="e.g., 500"
                   className={`w-full px-4 py-3 border-2 rounded-lg focus:outline-none ${darkMode ? 'bg-gray-700 border-gray-600 text-white focus:border-blue-500' : 'border-gray-300 focus:border-blue-500'}`}
                 />
               </div>

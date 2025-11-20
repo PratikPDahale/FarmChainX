@@ -2,6 +2,8 @@ import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Search, QrCode, MapPin, Calendar, CheckCircle, AlertCircle, Star, User, LogOut, Sprout, TrendingUp, Home, History, Bell, Settings, Package, Award, Filter, X, Menu } from 'lucide-react';
 
+
+
 // Dummy data
 const dummyProducts = [
   {

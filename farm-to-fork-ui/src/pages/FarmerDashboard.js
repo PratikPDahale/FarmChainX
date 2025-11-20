@@ -1,16 +1,21 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Sun, Moon, LogOut, Upload, TrendingUp, CheckCircle, Clock, XCircle, Bell, MapPin, Calendar, Package, BarChart3, Leaf, User, Phone } from 'lucide-react';
+import { 
+  Sun, Moon, LogOut, Upload, TrendingUp, CheckCircle, Clock, XCircle, Bell, MapPin, Calendar, 
+  Package, BarChart3, Leaf, User, Phone 
+} from 'lucide-react';
+
+// 🔥 Import backend APIs
+import { farmerGetProducts, farmerAddProduct } from "../api/farmerApi";
 
 const FarmerDashboard = () => {
   const navigate = useNavigate();
   const [darkMode, setDarkMode] = useState(false);
-  const [products, setProducts] = useState([
-    { id: 'FP001', name: 'Organic Tomatoes', quantity: 500, status: 'Approved', type: 'Vegetable', grade: 'A', date: '2025-10-15', location: 'Farm A, Kerala' },
-    { id: 'FP002', name: 'Basmati Rice', quantity: 2000, status: 'In Transit', type: 'Grain', grade: 'A', date: '2025-10-10', location: 'Farm B, Punjab' },
-    { id: 'FP003', name: 'Fresh Spinach', quantity: 150, status: 'Pending', type: 'Vegetable', grade: 'B', date: '2025-10-20', location: 'Farm A, Kerala' }
-  ]);
-  
+
+  // 📌 Products fetched from backend
+  const [products, setProducts] = useState([]);
+
+  // 📌 Form for adding products
   const [form, setForm] = useState({
     name: '',
     type: '',
@@ -31,7 +36,7 @@ const FarmerDashboard = () => {
   const [showNotifications, setShowNotifications] = useState(false);
   const [showLogoutModal, setShowLogoutModal] = useState(false);
   const [showProfileModal, setShowProfileModal] = useState(false);
-  
+
   const [farmerProfile, setFarmerProfile] = useState({
     name: 'Rajesh Kumar',
     email: 'rajesh.kumar@farm.com',
@@ -43,27 +48,58 @@ const FarmerDashboard = () => {
     certifications: ['Organic Certified', 'Fair Trade']
   });
 
-  const handleSubmit = (e) => {
+  // 🔥 Load products from backend
+  const loadProducts = async () => {
+    try {
+      const res = await farmerGetProducts();
+      setProducts(res.data);
+    } catch (err) {
+      console.error("Failed loading products:", err);
+    }
+  };
+
+  // 🔥 Load products on page load
+  useEffect(() => {
+    loadProducts();
+  }, []);
+
+  // 🔥 Add product through backend
+  const handleSubmit = async (e) => {
     e.preventDefault();
+
     if (!form.name || !form.type || !form.quantity || !form.location || !form.date) {
       alert('Please fill in all fields');
       return;
     }
+
     const newProduct = {
-      ...form,
-      id: `FP${String(products.length + 4).padStart(3, '0')}`,
-      status: 'Pending',
-      quantity: parseInt(form.quantity)
+      name: form.name,
+      type: form.type,
+      quantity: form.quantity,
+      location: form.location,
+      date: form.date,
+      grade: form.grade
     };
-    setProducts([newProduct, ...products]);
-    setNotifications([{
-      id: notifications.length + 1,
-      message: `New product ${form.name} uploaded successfully`,
-      time: 'Just now',
-      type: 'success'
-    }, ...notifications]);
-    setForm({ name: '', type: '', quantity: '', location: '', date: '', grade: 'A' });
-    alert('Product uploaded successfully!');
+
+    try {
+      await farmerAddProduct(newProduct);
+      await loadProducts();
+
+      setForm({ name: "", type: "", quantity: "", location: "", date: "", grade: "A" });
+
+      alert("Product uploaded successfully!");
+
+      setNotifications([{
+        id: notifications.length + 1,
+        message: `New product ${form.name} uploaded successfully`,
+        time: 'Just now',
+        type: 'success'
+      }, ...notifications]);
+
+    } catch (err) {
+      console.error(err);
+      alert("Failed to upload product");
+    }
   };
 
   const handleViewDetails = (product) => {
@@ -84,26 +120,16 @@ const FarmerDashboard = () => {
   };
 
   const handleLogout = () => {
-    localStorage.removeItem('userToken');
-    localStorage.removeItem('userId');
+    localStorage.removeItem('token');
     sessionStorage.clear();
-    alert('Logged out successfully! Redirecting to login page...');
-    setShowLogoutModal(false);
-    setTimeout(() => {
-      navigate('/');
-    }, 1000);
+    alert('Logged out!');
+    setTimeout(() => navigate('/'), 700);
   };
 
   const handleStatusChange = (productId, newStatus) => {
     setProducts(products.map(p => 
       p.id === productId ? { ...p, status: newStatus } : p
     ));
-    setNotifications([{
-      id: notifications.length + 1,
-      message: `Product ${productId} status changed to ${newStatus}`,
-      time: 'Just now',
-      type: 'info'
-    }, ...notifications]);
   };
 
   const clearNotification = (notifId) => {
